@@ -3,6 +3,7 @@ from pyspark.sql import SparkSession
 from pyspark.sql.window import Window
 from pyspark.sql.types import StructField,StructType,StringType,IntegerType
 from pyspark.sql.functions import col, current_timestamp,from_json,to_timestamp,row_number
+from pyspark.sql import functions as Func
 from delta import configure_spark_with_delta_pip
 
 BASE = Path(__file__).resolve().parents[1] / "Data"
@@ -13,6 +14,7 @@ builder = (
     .master("local[*]")
     .config("spark.sql.extensions", "io.delta.sql.DeltaSparkSessionExtension")
     .config("spark.sql.catalog.spark_catalog", "org.apache.spark.sql.delta.catalog.DeltaCatalog")
+    .config("spark.sql.session.timeZone", "UTC") 
 )
 spark = configure_spark_with_delta_pip(
     builder
@@ -21,7 +23,7 @@ spark = configure_spark_with_delta_pip(
 # read bronze data
 BRONZE_PATH = str(BASE / "bronze" / "matches")
 df = spark.read.format("delta").load(BRONZE_PATH)
-print("Bronze Data count",df.count())
+# print("Bronze Data count",df.count())
 # df.printSchema()
 
 # define the structure
@@ -67,14 +69,14 @@ silver = parsed.select(
     "_ingested_at"
 )
 # silver.show(truncate=False)
-silver.printSchema()
+# silver.printSchema()
 
 silver = silver.withColumn('utc_date',to_timestamp(col('utc_date')))
-silver.printSchema()
+# silver.printSchema()
 
 # silver.show(truncate=False)
 silver = silver.where("status == 'FINISHED'")
-silver.show(truncate=False)
+# silver.show(truncate=False)
 
 
 # using window functions
@@ -86,9 +88,21 @@ silver = (
     .where("rn = 1")
     .drop("rn")
 )
-print("Silver count:", silver.count())
+# print("Silver count:", silver.count())
+
+silver = silver.withColumn(
+    "result",
+    Func.when(Func.col('home_goals')>Func.col('away_goals'),"Home_Win")
+    .when(Func.col('home_goals')<Func.col('away_goals'),"Away_Win")
+    .otherwise('Draw')
+)
+
+newsilver = silver.groupBy('result').count().show()
+
+silver = silver.withColumn('_source',Func.lit('Football_Data.org')).withColumn('_processed_at',Func.current_timestamp())
+print(silver.count())
 
 
-SILVER_PATH = str(BASE / "silver" / "matches")
-silver.write.format("delta").mode("overwrite").save(SILVER_PATH)
-print("Silver written:", spark.read.format("delta").load(SILVER_PATH).count())
+# SILVER_PATH = str(BASE / "silver" / "matches")
+# silver.write.format("delta").mode("overwrite").save(SILVER_PATH)
+# print("Silver written:", spark.read.format("delta").load(SILVER_PATH).count())
