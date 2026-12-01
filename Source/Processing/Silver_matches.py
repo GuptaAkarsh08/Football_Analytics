@@ -103,6 +103,9 @@ silver = silver.withColumn('_source',Func.lit('Football_Data.org')).withColumn('
 print(silver.count())
 
 
-# SILVER_PATH = str(BASE / "silver" / "matches")
-# silver.write.format("delta").mode("overwrite").save(SILVER_PATH)
-# print("Silver written:", spark.read.format("delta").load(SILVER_PATH).count())
+SILVER_PATH = str(BASE / "silver" / "matches")
+silver.write.format("delta") \
+    .mode("overwrite") \
+    .option("overwriteSchema", "true") \
+    .save(SILVER_PATH)
+print("Silver written:", spark.read.format("delta").load(SILVER_PATH).count())
