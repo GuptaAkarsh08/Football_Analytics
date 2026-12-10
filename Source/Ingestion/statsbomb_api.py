@@ -1,4 +1,5 @@
 from statsbombpy import sb
+from pathlib import Path
 
 print('display.width',200)
 comps = sb.competitions()
@@ -15,6 +16,7 @@ last = matches.sort_values("match_date").tail(3)
 
 # events
 events = sb.events(match_id='3869685')
+events.to_csv('/home/akarsh/Documents/Data_Engineering/Football_Analytics/Source/Data/statsbomb_events.csv')
 print("\nevents:", len(events))
 print("columns:", len(events.columns))
 print(events["type"].value_counts().head(15))
@@ -22,3 +24,16 @@ cols = ["period", "minute", "second", "type", "team", "player"]
 print(events.sort_values(["period", "minute", "second"])[cols].head(10))
 shots = events[events['type'] == 'Shot']
 print('Shots',len(shots))
+
+
+keep = ["id", "index", "period", "timestamp", "minute", "second",
+        "type", "team", "player", "location", "shot_outcome", "pass_outcome"]
+
+final_events = events[keep].sort_values('index')
+out_dir = Path(__file__).resolve().parents[1] / "Data" / "live"
+out_dir.mkdir(parents=True, exist_ok=True)
+out_file = out_dir / "final_events.jsonl"
+
+final_events.to_json(out_file, orient="records", lines=True)
+print("saved:", len(final_events), "events →", out_file)
+print(final_events.head(3).to_json(orient="records", lines=True))
