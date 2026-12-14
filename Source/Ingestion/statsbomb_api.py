@@ -16,7 +16,7 @@ last = matches.sort_values("match_date").tail(3)
 
 # events
 events = sb.events(match_id='3869685')
-events.to_csv('/home/akarsh/Documents/Data_Engineering/Football_Analytics/Source/Data/statsbomb_events.csv')
+events.to_csv(Path(__file__).resolve().parents[1] / "Data" / "statsbomb_events.csv")
 print("\nevents:", len(events))
 print("columns:", len(events.columns))
 print(events["type"].value_counts().head(15))
