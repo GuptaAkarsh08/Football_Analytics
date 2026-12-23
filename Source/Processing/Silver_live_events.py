@@ -23,13 +23,14 @@ Bronze_path = str(BASE/'bronze'/'live_events')
 Silver_path = str(BASE/'silver'/'live_events')
 CheckPoint  = str(BASE/'checkpoints'/'silver_live_events')
 
-KICKOFF_EPOCH = 1671375600
+kickoff_text = Func.concat_ws(" ", Func.col("match_date"), Func.substring("kick_off", 1, 8))   # "2022-12-01 19:00:00"
+kickoff_secs = Func.unix_timestamp(kickoff_text)                                               # 1669921200
 
 event_schema = """
     id string, index int, period int, minute int, second int,
     type string, team string, player string,
     location array<double>, shot_outcome string, pass_outcome string,
-    match_id long, _sent_at string
+    match_id long, _sent_at string, match_date string, kick_off string
 """
 
 # readStream builds a streaming DataFrame instead of reading a fixed snapshot.
@@ -49,7 +50,11 @@ parsed = (bronze
 # print("② parsed:", parsed.columns)
 # parsed.select("id", "period", "minute", "second", "type", "team", "player").show(5, truncate=False)
 
-parsed = parsed.withColumn('event_time',(Func.lit(KICKOFF_EPOCH)+Func.col('minute')*60+Func.col('second')).cast('timestamp'))
+parsed = parsed.withColumn(
+    "event_time",
+    (kickoff_secs + Func.col("minute") * 60 + Func.col("second")).cast("timestamp")
+)
+# parsed = parsed.withColumn('event_time',(Func.lit(KICKOFF_EPOCH)+Func.col('minute')*60+Func.col('second')).cast('timestamp'))
 parsed = parsed.where('period < 5')
 
 parsed = parsed.withWatermark('event_time', '10 minutes').drop_duplicates(['id', 'event_time'])
@@ -71,3 +76,6 @@ print("silver rows:", check.count())
 print("duplicate ids:", check.groupBy("id").count().where("count > 1").count())
 check.where("type = 'Shot' AND shot_outcome = 'Goal'") \
      .select("minute", "second", "team", "player", "event_time").orderBy("event_time").show(truncate=False)
+
+print("shot goals:", check.where("type = 'Shot' AND shot_outcome = 'Goal'").count())
+print("own goals:", check.where("type = 'Own Goal For'").count())

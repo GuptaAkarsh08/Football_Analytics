@@ -80,3 +80,5 @@ print('duplicate windows:', dups)
 check_gold.orderBy('window.start', 'team') \
     .select('team', 'window.start', 'window.end', 'Shots', 'Goals') \
     .show(60, truncate=False)
+
+check_gold.groupBy("match_id").agg(Func.sum("Goals").alias("goals")).orderBy("match_id").show(20)
